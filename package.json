@@ -1,0 +1,43 @@
+{
+  "name": "step-animation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Codex-first Japanese step-animation video generator",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm test",
+    "codex:new": "tsx scripts/new-project.ts",
+    "codex:prepare-image": "tsx scripts/prepare-image.ts",
+    "codex:extract-layers": "tsx scripts/extract-layers.ts",
+    "codex:validate": "tsx scripts/validate-project.ts",
+    "codex:render": "tsx scripts/render-project.ts",
+    "codex:verify": "tsx scripts/verify-video.ts",
+    "codex:prepare-review": "tsx scripts/prepare-review.ts",
+    "codex:open-pr": "tsx scripts/open-review-pr.ts",
+    "codex:sync-approval": "tsx scripts/sync-approval.ts"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-jp": "5.1.1",
+    "@remotion/bundler": "4.0.496",
+    "@remotion/renderer": "4.0.496",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.496",
+    "sharp": "0.35.3",
+    "zod": "3.24.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.18",
+    "@types/react": "19.1.6",
+    "@types/react-dom": "19.1.5",
+    "tsx": "4.19.4",
+    "typescript": "5.8.3",
+    "vitest": "3.2.7"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

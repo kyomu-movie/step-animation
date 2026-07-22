@@ -1,0 +1,20 @@
+{
+  "name": "kyomu-movie",
+  "interface": {
+    "displayName": "Kyomu Movie Tools"
+  },
+  "plugins": [
+    {
+      "name": "step-animation",
+      "source": {
+        "source": "local",
+        "path": "./plugins/step-animation"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create Step Animation"
+  short_description: "Create reviewed Japanese step-animation videos"
+  default_prompt: "Use $create-step-animation to turn my Japanese script into a reviewed step-animation MP4."

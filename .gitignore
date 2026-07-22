@@ -1,0 +1,25 @@
+# Dependencies and local tooling
+node_modules/
+dist/
+.cache/
+.env
+.env.*
+!.env.example
+
+# Private inputs and generated working files
+/export/
+/private/
+
+# A review package may contain only these three public artifacts.
+/review-packages/**/*
+!/review-packages/**/
+!/review-packages/**/*.mp4
+!/review-packages/**/animation-summary.json
+!/review-packages/**/review-request.md
+
+# Operating-system and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
