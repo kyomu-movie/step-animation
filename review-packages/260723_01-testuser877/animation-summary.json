@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "timing": {
+    "completeAtMs": 10000,
+    "holdUntilMs": 16000
+  },
+  "totals": {
+    "items": 6,
+    "fade": 5,
+    "draw": 1
+  },
+  "sequence": [
+    {
+      "item": 1,
+      "elementKind": "text",
+      "order": 0,
+      "delayMs": 0,
+      "durationMs": 600,
+      "motion": "fade"
+    },
+    {
+      "item": 2,
+      "elementKind": "icon",
+      "order": 1,
+      "delayMs": 900,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 3,
+      "elementKind": "text",
+      "order": 1,
+      "delayMs": 900,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 4,
+      "elementKind": "arrow",
+      "order": 2,
+      "delayMs": 1800,
+      "durationMs": 500,
+      "motion": "draw"
+    },
+    {
+      "item": 5,
+      "elementKind": "icon",
+      "order": 3,
+      "delayMs": 2500,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 6,
+      "elementKind": "text",
+      "order": 3,
+      "delayMs": 2500,
+      "durationMs": 700,
+      "motion": "fade"
+    }
+  ]
+}
