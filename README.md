@@ -18,13 +18,24 @@
 
 ## 制作フロー
 
-1. チャットの台本から図解を1回の初期生成で作り、**画像OK**を受け取ります。
-2. 要素と動きを構成し、完成図・分解一覧・矢印プレビューを表示してから**構成OK**を受け取ります。
-3. 1920×1080のMP4をレンダリング・検証し、**動画OK**を受け取ります。
-4. 固有情報を除いた再利用ルールを提示し、**ルールOK**を受け取ります。
-5. 公開可能な成果だけをready-for-reviewのPull Requestとして提出します。
+1. チャットの台本から画像生成前の `image-plan.json` を作り、タイトル・文字・アイコン・余白・動きを自動検査します。
+2. 画像生成ではアイコン／ピクトグラムだけを作り、指定フォントの文字と矢印をJSONから正確に合成してから**画像OK**を受け取ります。
+3. JSONから要素を分解し、完成図・分解一覧・矢印がある場合はそのプレビューを表示してから**構成OK**を受け取ります。
+4. 1920×1080のMP4をレンダリング・検証し、**動画OK**を受け取ります。
+5. 固有情報を除いた再利用ルールを提示し、**ルールOK**を受け取ります。
+6. 公開可能な成果だけをready-for-reviewのPull Requestとして提出します。
 
 修正が入った場合は影響する最初の段階へ戻り、OKを取り直します。
+
+## 図解の基本ルール
+
+- 基本色は白 `#f9f9f9` とチョークレッド `#CF6767`。レッドをメインのアクセントにします。
+- チョークブルー `#68a9cf` は補助色、チョークイエロー `#FFCE1F` は必要な場合だけ使います。
+- 人物は写真や似顔絵ではなく、必ずシンプルなピクトグラムで表現します。
+- 比較・並列図では矢印を使いません。フロー図では方向を示す矢印、循環図では円環状の矢印を使います。
+- メイン文字はNoto Sans JP Black（900）、補助文字はNoto Sans JP Bold（700）で描画します。
+- タイトルの標準字間は文字サイズの約8%、補助文字は約4%、標準行間は1.35です。文字がボックスへ収まらない場合や他要素と重なる場合は画像生成前に停止します。
+- 対応するアイコンと文字は同じ `syncGroup` で管理し、同じ開始時刻・終了時刻でフェードインします。
 
 ## セットアップ
 
@@ -36,7 +47,12 @@ Set-Location step-animation
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
-新しいCodexタスクで `$create-step-animation` を指定し、台本を貼り付けて開始します。
+新しいCodexタスクで `$step-video` と台本を送るだけで開始します。
+## チームの承認済みルール同期
+
+`npm run codex:new` は開始前にGitHub `main` のコミットIDだけを確認します。前回と同じ場合はユーザーごとのCodexキャッシュを使い、ルール本文を再取得しません。更新がある場合だけ `learning_rule/approved/` と `learning_rule/successes/` の新しいスナップショットを取得し、使用したコミットID・取得日時をプロジェクトの `project.json` に記録します。
+
+GitHub `main` の確認自体が通信不能な場合は、過去に取得済みの承認済みキャッシュで続行し、そのことを出力します。初回取得前でキャッシュがない場合、または更新済みの `main` を検知したのに新しいスナップショットを取得できない場合は、新規プロジェクトを作らずに停止します。候補ルールやローカル未承認の編集は生成に使用しません。ルールだけの更新ではプラグイン再導入は不要です。
 
 ## 公開とプライバシー
 
@@ -56,10 +72,14 @@ MP4はGit LFSで保存します。台本、生成画像、抽出した文言、�
 ## 主なコマンド
 
 ```powershell
-npm run codex:new
+npm run codex:new -- --plugin-version <installed-plugin-version>
+# 承認済みルールだけを手動で確認・同期したい場合
+npm run codex:sync-rules
+# image-plan.jsonを作成・更新
+npm run codex:validate-plan -- --project <id>
 npm run codex:prepare-image -- --project <id> --source <image-path>
 npm run codex:validate -- --project <id> --approve image
-# structure.json と animation.json を作成・更新
+# structure.json と animation.json はimage-plan.jsonから自動生成
 npm run codex:extract-layers -- --project <id>
 npm run codex:validate -- --project <id>
 npm run codex:validate -- --project <id> --approve structure

@@ -23,10 +23,14 @@ export type StructureElement = {
   id: string;
   label: string;
   kind: "text" | "icon" | "arrow";
+  textRole?: "title" | "label" | "supporting";
+  syncGroup?: string;
   box: NormalizedBox;
   textStyle?: {
     fontWeight: 700 | 900;
     fontSize: number;
+    letterSpacing?: number;
+    lineHeight?: number;
     color: "#f9f9f9" | "#030303" | "#CF6767" | "#FFCE1F" | "#68a9cf";
     align: "left" | "center" | "right";
   };
@@ -45,6 +49,7 @@ export type StructureJson = {
 
 export type AnimationItem = {
   elementId: string;
+  syncGroup?: string;
   order: number;
   delayMs: number;
   durationMs: number;

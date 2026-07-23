@@ -19,13 +19,31 @@ export interface NormalizedBox {
   height: number;
 }
 
-export const TEXT_COLORS = ["#f9f9f9", "#030303", "#CF6767", "#FFCE1F", "#68a9cf"] as const;
+export const VISUAL_PALETTE = {
+  white: "#f9f9f9",
+  black: "#030303",
+  primaryAccent: "#CF6767",
+  secondaryAccent: "#68a9cf",
+  optionalAccent: "#FFCE1F",
+} as const;
+
+export const TEXT_COLORS = [
+  VISUAL_PALETTE.white,
+  VISUAL_PALETTE.black,
+  VISUAL_PALETTE.primaryAccent,
+  VISUAL_PALETTE.secondaryAccent,
+  VISUAL_PALETTE.optionalAccent,
+] as const;
 export type TextColor = (typeof TEXT_COLORS)[number];
 
 export interface TextStyle {
   fontWeight: 700 | 900;
   /** Font size in output pixels on the 1920x1080 canvas. */
   fontSize: number;
+  /** Extra advance between glyphs in output pixels. */
+  letterSpacing?: number;
+  /** Line-height multiplier. */
+  lineHeight?: number;
   color: TextColor;
   align: "left" | "center" | "right";
 }
@@ -76,6 +94,9 @@ export interface DiagramElement {
   id: string;
   label: string;
   kind: ElementKind;
+  textRole?: "title" | "label" | "supporting";
+  /** Shared by an icon and the text that describes it. */
+  syncGroup?: string;
   box: NormalizedBox;
   textStyle?: TextStyle;
   asset?: string;
@@ -93,6 +114,8 @@ export interface StructureDocument {
 
 export interface AnimationItem {
   elementId: string;
+  /** Shared by an icon and the text that must fade with it. */
+  syncGroup?: string;
   order: number;
   /** Absolute start time from the beginning of the composition. */
   delayMs: number;
@@ -105,6 +128,12 @@ export interface AnimationDocument {
   completeAtMs: 10_000;
   holdUntilMs: 16_000;
   items: AnimationItem[];
+}
+
+export interface ImagePlanDocument {
+  version: 1;
+  structure: StructureDocument;
+  animation: AnimationDocument;
 }
 
 export class SchemaError extends Error {
@@ -276,6 +305,20 @@ function parseTextStyle(value: unknown, path: string, issues: string[]): TextSty
   if (fontSize !== undefined && (fontSize < 8 || fontSize > 300)) {
     issues.push(`${path}.fontSize must be between 8 and 300 pixels`);
   }
+  const letterSpacing =
+    value.letterSpacing === undefined
+      ? undefined
+      : readNumber(value.letterSpacing, `${path}.letterSpacing`, issues);
+  if (letterSpacing !== undefined && (letterSpacing < 0 || letterSpacing > 40)) {
+    issues.push(`${path}.letterSpacing must be between 0 and 40 pixels`);
+  }
+  const lineHeight =
+    value.lineHeight === undefined
+      ? undefined
+      : readNumber(value.lineHeight, `${path}.lineHeight`, issues);
+  if (lineHeight !== undefined && (lineHeight < 1 || lineHeight > 2)) {
+    issues.push(`${path}.lineHeight must be between 1 and 2`);
+  }
   if (!TEXT_COLORS.includes(value.color as TextColor)) {
     issues.push(`${path}.color must be one of ${TEXT_COLORS.join(", ")}`);
   }
@@ -293,6 +336,8 @@ function parseTextStyle(value: unknown, path: string, issues: string[]): TextSty
   return {
     fontWeight: value.fontWeight,
     fontSize,
+    ...(letterSpacing !== undefined ? { letterSpacing } : {}),
+    ...(lineHeight !== undefined ? { lineHeight } : {}),
     color: value.color as TextColor,
     align: value.align,
   };
@@ -335,6 +380,31 @@ export function parseStructure(value: unknown): StructureDocument {
     }
     if (raw.kind !== "text" && raw.kind !== "icon" && raw.kind !== "arrow") {
       issues.push(`${path}.kind must be text, icon, or arrow`);
+    }
+    const textRole =
+      raw.textRole === "title" || raw.textRole === "label" || raw.textRole === "supporting"
+        ? raw.textRole
+        : undefined;
+    if (raw.textRole !== undefined && textRole === undefined) {
+      issues.push(`${path}.textRole must be title, label, or supporting`);
+    }
+    if (raw.kind !== "text" && raw.textRole !== undefined) {
+      issues.push(`${path}.textRole is allowed only for text elements`);
+    }
+    const syncGroup =
+      raw.syncGroup === undefined
+        ? undefined
+        : typeof raw.syncGroup === "string" &&
+            /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(raw.syncGroup)
+          ? raw.syncGroup
+          : undefined;
+    if (raw.syncGroup !== undefined && syncGroup === undefined) {
+      issues.push(
+        `${path}.syncGroup must use only letters, numbers, _ or - and may not start with punctuation`,
+      );
+    }
+    if (raw.kind === "arrow" && raw.syncGroup !== undefined) {
+      issues.push(`${path}.syncGroup is allowed only for text and icon elements`);
     }
     const box = parseBox(raw.box, `${path}.box`, issues);
     const textStyle =
@@ -380,6 +450,8 @@ export function parseStructure(value: unknown): StructureDocument {
         id: raw.id,
         label: raw.label,
         kind: raw.kind,
+        ...(textRole ? { textRole } : {}),
+        ...(syncGroup ? { syncGroup } : {}),
         box,
         ...(textStyle ? { textStyle } : {}),
         ...(typeof raw.asset === "string" ? { asset: raw.asset } : {}),
@@ -431,6 +503,18 @@ export function parseAnimation(value: unknown): AnimationDocument {
     if (typeof raw.elementId !== "string" || raw.elementId === "") {
       issues.push(`${path}.elementId must be a non-empty string`);
     }
+    const syncGroup =
+      raw.syncGroup === undefined
+        ? undefined
+        : typeof raw.syncGroup === "string" &&
+            /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(raw.syncGroup)
+          ? raw.syncGroup
+          : undefined;
+    if (raw.syncGroup !== undefined && syncGroup === undefined) {
+      issues.push(
+        `${path}.syncGroup must use only letters, numbers, _ or - and may not start with punctuation`,
+      );
+    }
     const order = readNumber(raw.order, `${path}.order`, issues);
     const delayMs = readNumber(raw.delayMs, `${path}.delayMs`, issues);
     const durationMs = readNumber(raw.durationMs, `${path}.durationMs`, issues);
@@ -452,7 +536,14 @@ export function parseAnimation(value: unknown): AnimationDocument {
       durationMs !== undefined &&
       (raw.motion === "fade" || raw.motion === "draw")
     ) {
-      items.push({ elementId: raw.elementId, order, delayMs, durationMs, motion: raw.motion });
+      items.push({
+        elementId: raw.elementId,
+        ...(syncGroup ? { syncGroup } : {}),
+        order,
+        delayMs,
+        durationMs,
+        motion: raw.motion,
+      });
     }
   }
 
@@ -463,6 +554,31 @@ export function parseAnimation(value: unknown): AnimationDocument {
     holdUntilMs: holdUntilMs as 16_000,
     items,
   };
+}
+
+export function parseImagePlan(value: unknown): ImagePlanDocument {
+  if (!isRecord(value)) throw new SchemaError(["image plan must be an object"]);
+  const issues: string[] = [];
+  if (value.version !== 1) issues.push("image plan version must be 1");
+  let structure: StructureDocument | undefined;
+  let animation: AnimationDocument | undefined;
+  try {
+    structure = parseStructure(value.structure);
+  } catch (error) {
+    issues.push(...schemaIssuesWithPrefix(error, "structure"));
+  }
+  try {
+    animation = parseAnimation(value.animation);
+  } catch (error) {
+    issues.push(...schemaIssuesWithPrefix(error, "animation"));
+  }
+  if (issues.length > 0 || !structure || !animation) throw new SchemaError(issues);
+  return { version: 1, structure, animation };
+}
+
+function schemaIssuesWithPrefix(error: unknown, prefix: string): string[] {
+  if (error instanceof SchemaError) return error.issues.map((issue) => `${prefix}.${issue}`);
+  return [`${prefix}.${error instanceof Error ? error.message : String(error)}`];
 }
 
 export function relationPathToSvgPath(
@@ -507,5 +623,13 @@ export function createEmptyAnimation(): AnimationDocument {
     completeAtMs: MAX_ANIMATION_MS,
     holdUntilMs: DEFAULT_HOLD_UNTIL_MS,
     items: [],
+  };
+}
+
+export function createEmptyImagePlan(): ImagePlanDocument {
+  return {
+    version: 1,
+    structure: createEmptyStructure(),
+    animation: createEmptyAnimation(),
   };
 }

@@ -1,3 +1,4 @@
+import { access } from "node:fs/promises";
 import { hashFiles } from "./hash.js";
 import { structureApprovalArtifactFiles } from "./integrity.js";
 import type { ProjectPaths } from "./paths.js";
@@ -15,14 +16,27 @@ export async function approvalArtifactFiles(
   gate: ReviewGate,
 ): Promise<string[]> {
   switch (gate) {
-    case "image":
-      return [paths.foreground, paths.imageReview];
-    case "structure":
-      return structureApprovalArtifactFiles(paths);
+    case "image": {
+      const planFiles = (await exists(paths.imagePlan)) ? [paths.imagePlan] : [];
+      return [paths.foreground, paths.imageReview, ...planFiles];
+    }
+    case "structure": {
+      const files = await structureApprovalArtifactFiles(paths);
+      return (await exists(paths.imagePlan)) ? [paths.imagePlan, ...files] : files;
+    }
     case "video":
       return [paths.finalVideo];
     case "rule":
       return [paths.ruleProposal];
+  }
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
   }
 }
 

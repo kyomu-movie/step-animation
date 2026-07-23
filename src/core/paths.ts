@@ -10,6 +10,7 @@ export interface ProjectPaths {
   projectRoot: string;
   privateDir: string;
   projectState: string;
+  imagePlan: string;
   structure: string;
   animation: string;
   foreground: string;
@@ -34,6 +35,7 @@ export function pathsForProject(workspaceRoot: string, projectId: string): Proje
     projectRoot,
     privateDir,
     projectState: path.join(privateDir, "project.json"),
+    imagePlan: path.join(privateDir, "image-plan.json"),
     structure: path.join(privateDir, "structure.json"),
     animation: path.join(privateDir, "animation.json"),
     foreground: path.join(privateDir, "foreground.png"),

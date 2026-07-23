@@ -10,6 +10,8 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test",
     "codex:new": "tsx scripts/new-project.ts",
+    "codex:sync-rules": "tsx scripts/sync-rules.ts",
+    "codex:validate-plan": "tsx scripts/validate-image-plan.ts",
     "codex:prepare-image": "tsx scripts/prepare-image.ts",
     "codex:extract-layers": "tsx scripts/extract-layers.ts",
     "codex:validate": "tsx scripts/validate-project.ts",

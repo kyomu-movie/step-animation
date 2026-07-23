@@ -2,6 +2,7 @@ import path from "node:path";
 import { stat } from "node:fs/promises";
 import {
   advanceProjectApproval,
+  approvalArtifactFiles,
   hashApprovalArtifact,
   recordProjectApproval,
 } from "../src/core/approval.js";
@@ -44,7 +45,11 @@ async function main(): Promise<void> {
       if (!report.ok) throw new Error(formatIssues(report.issues));
     }
     if (approve === "image") {
-      await assertStepOutputCurrent(paths, "image_generating", [paths.foreground, paths.imageReview]);
+      await assertStepOutputCurrent(
+        paths,
+        "image_generating",
+        await approvalArtifactFiles(paths, "image"),
+      );
     }
     if (approve === "rule") {
       await assertStepOutputCurrent(paths, "rule_generating", [paths.ruleProposal]);

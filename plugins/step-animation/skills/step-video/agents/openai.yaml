@@ -1,0 +1,4 @@
+interface:
+  display_name: "Step Video"
+  short_description: "Generate a Japanese step-animation video from a script"
+  default_prompt: "$step-video\n\n台本："

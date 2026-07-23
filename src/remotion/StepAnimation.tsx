@@ -1,5 +1,6 @@
 import React from "react";
 import {AbsoluteFill, Img, interpolate, useCurrentFrame} from "remotion";
+import {GLOBAL_PRESENTATION_SETTINGS} from "../core/presentation-settings";
 import {VIDEO_SPEC} from "../media/constants";
 import {relationCommandsToPath} from "./relation-path";
 import type {AnimationItem, StepAnimationProps, StructureElement} from "./types";
@@ -69,7 +70,10 @@ const TextElement: React.FC<{
         fontFamily: '"Noto Sans JP", sans-serif',
         fontWeight: textStyle?.fontWeight ?? 700,
         fontSize: textStyle?.fontSize ?? fallbackSize,
-        lineHeight: 1.25,
+        letterSpacing:
+          textStyle?.letterSpacing ??
+          Math.ceil((textStyle?.fontSize ?? fallbackSize) * (element.textRole === "title" ? 0.08 : 0.04)),
+        lineHeight: textStyle?.lineHeight ?? 1.35,
         display: "flex",
         alignItems: "center",
         justifyContent,
@@ -107,6 +111,8 @@ const ArrowElement: React.FC<{element: StructureElement; progress: number}> = ({
   progress,
 }) => {
   if (!element.relationPath) return null;
+  const style = GLOBAL_PRESENTATION_SETTINGS.arrow;
+  const marker = style.marker;
   const markerId = `arrowhead-${element.id}`;
   const markerOpacity = Math.max(0, Math.min(1, (progress - 0.95) / 0.05));
   return (
@@ -120,16 +126,16 @@ const ArrowElement: React.FC<{element: StructureElement; progress: number}> = ({
       <defs>
         <marker
           id={markerId}
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="4"
-          markerHeight="4"
+          viewBox={marker.viewBox}
+          refX={marker.refX}
+          refY={marker.refY}
+          markerWidth={marker.width}
+          markerHeight={marker.height}
           orient="auto-start-reverse"
         >
           <path
-            d="M 0 0 L 10 5 L 0 10 z"
-            fill={element.relationPath.color}
+            d={marker.path}
+            fill={style.color}
             opacity={markerOpacity}
           />
         </marker>
@@ -141,10 +147,10 @@ const ArrowElement: React.FC<{element: StructureElement; progress: number}> = ({
           VIDEO_SPEC.height,
         )}
         fill="none"
-        stroke={element.relationPath.color}
-        strokeWidth={element.relationPath.strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke={style.color}
+        strokeWidth={style.strokeWidth}
+        strokeLinecap={style.strokeLinecap}
+        strokeLinejoin={style.strokeLinejoin}
         pathLength={1}
         strokeDasharray={1}
         strokeDashoffset={1 - progress}

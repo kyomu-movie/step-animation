@@ -3,7 +3,14 @@ import path from "node:path";
 import { parseCliArgs, requiredOption, stringOption } from "../src/core/cli.js";
 import { hashEntries, hashFiles } from "../src/core/hash.js";
 import { prepareImage } from "../src/core/image.js";
+import {
+  projectDocumentsFromImagePlan,
+  validateImagePlanDocument,
+} from "../src/core/image-plan.js";
+import { readJsonFile, writeJsonFile } from "../src/core/json.js";
+import { extractLayers } from "../src/core/layers.js";
 import { resolveProjectPaths } from "../src/core/paths.js";
+import { parseImagePlan } from "../src/core/schema.js";
 import {
   beginProjectStep,
   completeProjectStep,
@@ -17,6 +24,21 @@ async function main(): Promise<void> {
   const workspaceRoot = path.resolve(stringOption(args, "root") ?? process.cwd());
   const paths = await resolveProjectPaths(workspaceRoot, requiredOption(args, "project"));
   let state = await loadProjectState(paths.projectState);
+  const imagePlanValue = await readJsonFile(paths.imagePlan);
+  const planReport = await validateImagePlanDocument(imagePlanValue);
+  if (!planReport.ok) {
+    throw new Error(
+      `Image plan validation failed:\n${planReport.issues
+        .map((issue) => `- ${issue.path}: ${issue.message}`)
+        .join("\n")}`,
+    );
+  }
+  const imagePlan = parseImagePlan(imagePlanValue);
+  const { structure, animation } = projectDocumentsFromImagePlan(imagePlan);
+  await Promise.all([
+    writeJsonFile(paths.structure, structure),
+    writeJsonFile(paths.animation, animation),
+  ]);
   const sourceOption = stringOption(args, "source");
   if (sourceOption) {
     const source = path.resolve(sourceOption);
@@ -48,10 +70,16 @@ async function main(): Promise<void> {
   const inputHash = await hashEntries([
     { name: "source", file: source },
     { name: "background", file: paths.background },
-    { name: "settings", value: { version: 1, chroma: chroma ?? "auto", width: 1920, height: 1080 } },
+    { name: "image-plan.json", file: paths.imagePlan },
+    { name: "settings", value: { version: 2, chroma: chroma ?? "auto", width: 1920, height: 1080 } },
   ]);
+  const imageOutputs = [
+    paths.foreground,
+    paths.imageReview,
+    paths.imagePlan,
+  ];
   const currentOutputHash = await hashIfPresent(
-    [paths.foreground, paths.imageReview],
+    imageOutputs,
     paths.privateDir,
   );
   const begin = beginProjectStep(state, "image_generating", inputHash, currentOutputHash);
@@ -70,7 +98,17 @@ async function main(): Promise<void> {
       imageReviewOutput: paths.imageReview,
       ...(chroma ? { chroma } : {}),
     });
-    const outputHash = await hashFiles([paths.foreground, paths.imageReview], paths.privateDir);
+    await extractLayers({
+      structure,
+      foreground: paths.foreground,
+      background: paths.background,
+      layersDir: paths.layersDir,
+      previewsDir: paths.previewsDir,
+      generatedImage: paths.generatedImage,
+      contactSheet: paths.contactSheet,
+    });
+    await copyFile(paths.generatedImage, paths.imageReview);
+    const outputHash = await hashFiles(imageOutputs, paths.privateDir);
     state = completeProjectStep(state, "image_generating", outputHash);
     await saveProjectState(paths.projectState, state);
     console.log(
@@ -79,6 +117,7 @@ async function main(): Promise<void> {
         cached: false,
         project: paths.projectId,
         stage: state.stage,
+        imagePlan: paths.imagePlan,
         reviewImage: paths.imageReview,
         foregroundMode: result.mode,
         ...(result.chroma ? { chroma: result.chroma } : {}),

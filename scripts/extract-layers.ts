@@ -1,7 +1,9 @@
+import { access } from "node:fs/promises";
 import path from "node:path";
 import { hashApprovalArtifact } from "../src/core/approval.js";
 import { parseCliArgs, requiredOption, stringOption } from "../src/core/cli.js";
 import { hashFiles, stableStringify } from "../src/core/hash.js";
+import { projectDocumentsFromImagePlan } from "../src/core/image-plan.js";
 import {
   structureExtractionInputHash,
   structureExtractionOutputFiles,
@@ -9,7 +11,7 @@ import {
 import { readJsonFile, writeJsonFile } from "../src/core/json.js";
 import { attachCanonicalLayerAssets, extractLayers } from "../src/core/layers.js";
 import { resolveProjectPaths } from "../src/core/paths.js";
-import { parseStructure } from "../src/core/schema.js";
+import { parseAnimation, parseImagePlan, parseStructure } from "../src/core/schema.js";
 import {
   beginProjectStep,
   approvalIsCurrent,
@@ -29,6 +31,23 @@ async function main(): Promise<void> {
     throw new Error("The current image artifact has not received an explicit image OK");
   }
   const original = parseStructure(await readJsonFile(paths.structure));
+  if (await exists(paths.imagePlan)) {
+    const imagePlan = parseImagePlan(await readJsonFile(paths.imagePlan));
+    const planned = projectDocumentsFromImagePlan(imagePlan);
+    const currentWithoutAssets = {
+      ...original,
+      elements: original.elements.map(({ asset: _asset, ...element }) => element),
+    };
+    const currentAnimation = parseAnimation(await readJsonFile(paths.animation));
+    if (
+      stableStringify(currentWithoutAssets) !== stableStringify(planned.structure) ||
+      stableStringify(currentAnimation) !== stableStringify(planned.animation)
+    ) {
+      throw new Error(
+        "structure.json and animation.json must match image-plan.json; rerun codex:prepare-image",
+      );
+    }
+  }
   const structure = attachCanonicalLayerAssets(original);
   const inputHash = await structureExtractionInputHash(paths, structure);
   const outputFiles = structureExtractionOutputFiles(paths, structure);
@@ -74,6 +93,15 @@ async function main(): Promise<void> {
   } catch (error) {
     await saveProjectState(paths.projectState, failProjectStep(state, "structure_extracting", error));
     throw error;
+  }
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
   }
 }
 
