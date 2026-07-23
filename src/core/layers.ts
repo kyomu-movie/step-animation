@@ -10,6 +10,7 @@ import {
   type NormalizedBox,
   type StructureDocument,
 } from "./schema.js";
+import { GLOBAL_PRESENTATION_SETTINGS } from "./presentation-settings.js";
 
 export interface ExtractLayersOptions {
   structure: StructureDocument;
@@ -123,21 +124,76 @@ function loadFontSubsets(weight: 700 | 900): FontSubset[] {
   return subsets;
 }
 
-export async function renderBundledTextLayer(
-  element: DiagramElement,
-  width: number,
-  height: number,
-  output: string,
-): Promise<void> {
+interface RenderedTextGlyph {
+  input: Buffer;
+  width: number;
+  height: number;
+}
+
+interface RenderedTextLine {
+  glyphs: Array<RenderedTextGlyph | undefined>;
+  widths: number[];
+  width: number;
+}
+
+const renderedGlyphCache = new Map<string, Promise<RenderedTextGlyph>>();
+
+async function renderBundledGlyph(
+  character: string,
+  fontWeight: 700 | 900,
+  fontSize: number,
+  color: string,
+): Promise<RenderedTextGlyph> {
+  const cacheKey = `${character}|${fontWeight}|${fontSize}|${color}`;
+  const cached = renderedGlyphCache.get(cacheKey);
+  if (cached) return cached;
+  const rendered = (async (): Promise<RenderedTextGlyph> => {
+    const fontfile = bundledFontFileForCodePoint(character.codePointAt(0)!, fontWeight);
+    const input = await sharp({
+      text: {
+        text: `<span foreground="${color}" font_weight="${fontWeight}" size="${Math.round(fontSize * 1024)}">${escapeXml(character)}</span>`,
+        font: "Noto Sans JP",
+        fontfile,
+        rgba: true,
+        dpi: 72,
+      },
+    })
+      .png()
+      .toBuffer();
+    const metadata = await sharp(input).metadata();
+    return {
+      input,
+      width: metadata.width ?? fontSize,
+      height: metadata.height ?? fontSize,
+    };
+  })();
+  renderedGlyphCache.set(cacheKey, rendered);
+  return rendered;
+}
+
+export interface BundledTextMeasurement {
+  width: number;
+  height: number;
+  letterSpacing: number;
+  lineHeight: number;
+}
+
+async function layoutBundledText(element: DiagramElement): Promise<{
+  lines: RenderedTextLine[];
+  measurement: BundledTextMeasurement;
+}> {
   if (element.kind !== "text" || !element.textStyle) {
     throw new Error(`Text element ${element.id} requires textStyle`);
   }
   const style = element.textStyle;
-  const lineHeight = Math.ceil(style.fontSize * 1.25);
-  const renderedLines: Array<{ glyphs: Array<{ input: Buffer; width: number; height: number } | undefined>; widths: number[]; width: number }> = [];
+  const letterSpacing =
+    style.letterSpacing ??
+    Math.ceil(style.fontSize * (element.textRole === "title" ? 0.08 : 0.04));
+  const lineHeight = Math.ceil(style.fontSize * (style.lineHeight ?? 1.35));
+  const renderedLines: RenderedTextLine[] = [];
 
   for (const line of element.label.split(/\r?\n/)) {
-    const glyphs: Array<{ input: Buffer; width: number; height: number } | undefined> = [];
+    const glyphs: Array<RenderedTextGlyph | undefined> = [];
     const widths: number[] = [];
     for (const character of Array.from(line)) {
       if (/\s/u.test(character)) {
@@ -145,28 +201,62 @@ export async function renderBundledTextLayer(
         widths.push(character === "　" ? style.fontSize : Math.ceil(style.fontSize * 0.34));
         continue;
       }
-      const fontfile = bundledFontFileForCodePoint(character.codePointAt(0)!, style.fontWeight);
-      const input = await sharp({
-        text: {
-          text: `<span foreground="${style.color}" size="${Math.round(style.fontSize * 1024)}">${escapeXml(character)}</span>`,
-          font: "Noto Sans JP",
-          fontfile,
-          rgba: true,
-          dpi: 72,
-        },
-      })
-        .png()
-        .toBuffer();
-      const metadata = await sharp(input).metadata();
-      const glyphWidth = metadata.width ?? style.fontSize;
-      const glyphHeight = metadata.height ?? style.fontSize;
-      glyphs.push({ input, width: glyphWidth, height: glyphHeight });
-      widths.push(glyphWidth);
+      const glyph = await renderBundledGlyph(
+        character,
+        style.fontWeight,
+        style.fontSize,
+        style.color,
+      );
+      glyphs.push(glyph);
+      widths.push(glyph.width);
     }
-    renderedLines.push({ glyphs, widths, width: widths.reduce((sum, value) => sum + value, 0) });
+    const spacingWidth = Math.max(0, widths.length - 1) * letterSpacing;
+    renderedLines.push({
+      glyphs,
+      widths,
+      width: widths.reduce((sum, value) => sum + value, 0) + spacingWidth,
+    });
   }
 
   const totalHeight = renderedLines.length * lineHeight;
+  return {
+    lines: renderedLines,
+    measurement: {
+      width: Math.max(0, ...renderedLines.map((line) => line.width)),
+      height: totalHeight,
+      letterSpacing,
+      lineHeight,
+    },
+  };
+}
+
+export async function measureBundledTextLayer(
+  element: DiagramElement,
+): Promise<BundledTextMeasurement> {
+  return (await layoutBundledText(element)).measurement;
+}
+
+export async function renderBundledTextLayer(
+  element: DiagramElement,
+  width: number,
+  height: number,
+  output: string,
+): Promise<void> {
+  const style = element.textStyle!;
+  const { lines: renderedLines, measurement } = await layoutBundledText(element);
+  const horizontalPadding = 24;
+  const verticalPadding = 12;
+  if (
+    measurement.width > width - horizontalPadding * 2 ||
+    measurement.height > height - verticalPadding * 2
+  ) {
+    throw new Error(
+      `Text element ${element.id} does not fit its box: ${Math.ceil(measurement.width)}x${measurement.height} text in ${width}x${height}`,
+    );
+  }
+
+  const lineHeight = measurement.lineHeight;
+  const totalHeight = measurement.height;
   const firstTop = Math.floor((height - totalHeight) / 2);
   const overlays: OverlayOptions[] = [];
   for (const [lineIndex, line] of renderedLines.entries()) {
@@ -185,7 +275,8 @@ export async function renderBundledTextLayer(
           top: Math.round(firstTop + lineIndex * lineHeight + (lineHeight - glyph.height) / 2),
         });
       }
-      cursor += line.widths[index];
+      cursor += line.widths[index] +
+        (index < line.widths.length - 1 ? measurement.letterSpacing : 0);
     }
   }
   await sharp({
@@ -222,9 +313,10 @@ export function buildArrowLayerSvg(
   }
   const markerId = `arrowhead-${element.id}`;
   const route = relationPathToSvgPath(element.relationPath, { width, height });
-  const color = escapeXml(element.relationPath.color);
-  const strokeWidth = element.relationPath.strokeWidth;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><marker id="${markerId}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${color}"/></marker></defs><path d="${route}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#${markerId})"/></svg>`;
+  const style = GLOBAL_PRESENTATION_SETTINGS.arrow;
+  const color = escapeXml(style.color);
+  const marker = style.marker;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><marker id="${markerId}" viewBox="${marker.viewBox}" refX="${marker.refX}" refY="${marker.refY}" markerWidth="${marker.width}" markerHeight="${marker.height}" orient="auto-start-reverse"><path d="${marker.path}" fill="${color}"/></marker></defs><path d="${route}" fill="none" stroke="${color}" stroke-width="${style.strokeWidth}" stroke-linecap="${style.strokeLinecap}" stroke-linejoin="${style.strokeLinejoin}" marker-end="url(#${markerId})"/></svg>`;
 }
 
 async function createArrowPreview(layerFile: string, output: string): Promise<void> {

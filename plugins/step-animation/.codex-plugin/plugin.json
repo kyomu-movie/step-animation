@@ -1,6 +1,6 @@
 {
   "name": "step-animation",
-  "version": "0.1.0",
+  "version": "0.1.0+codex.20260723062250",
   "description": "Create reviewed Japanese step-animation videos from scripts supplied in chat.",
   "author": {
     "name": "kyomu-movie",
@@ -8,7 +8,12 @@
   },
   "homepage": "https://github.com/kyomu-movie/step-animation",
   "repository": "https://github.com/kyomu-movie/step-animation",
-  "keywords": ["animation", "video", "japanese", "diagram"],
+  "keywords": [
+    "animation",
+    "video",
+    "japanese",
+    "diagram"
+  ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Step Animation",
@@ -16,12 +21,15 @@
     "longDescription": "Generate a diagram with Codex native image tools, approve its structure and motion, render a verified MP4, and submit only sanitized review artifacts to GitHub.",
     "developerName": "kyomu-movie",
     "category": "Productivity",
-    "capabilities": ["Interactive", "Write"],
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
     "websiteURL": "https://github.com/kyomu-movie/step-animation",
     "defaultPrompt": [
-      "この台本をステップアニメーション動画にしてください。",
-      "承認前の画像または動きをチャットの指示で修正してください。",
-      "承認済み動画をGitHubのオーナーレビューへ提出してください。"
+      "$step-video\n\n\u53f0\u672c\uff1a",
+      "\u627f\u8a8d\u524d\u306e\u753b\u50cf\u307e\u305f\u306f\u52d5\u304d\u3092\u30c1\u30e3\u30c3\u30c8\u306e\u6307\u793a\u3067\u4fee\u6b63\u3057\u3066\u304f\u3060\u3055\u3044\u3002",
+      "\u627f\u8a8d\u6e08\u307f\u52d5\u753b\u3092GitHub\u306e\u30aa\u30fc\u30ca\u30fc\u30ec\u30d3\u30e5\u30fc\u3078\u63d0\u51fa\u3057\u3066\u304f\u3060\u3055\u3044\u3002"
     ]
   }
 }

@@ -9,6 +9,10 @@ import {
 import { readJsonFile } from "./json.js";
 import type { ProjectPaths } from "./paths.js";
 import {
+  FLOW_PRESENTATION_SETTINGS,
+  GLOBAL_PRESENTATION_SETTINGS,
+} from "./presentation-settings.js";
+import {
   MAX_ANIMATION_MS,
   parseAnimation,
   parseStructure,
@@ -199,7 +203,84 @@ function validateStructureSemantics(
       }
     }
   }
+  const arrows = structure.elements.filter((element) => element.kind === "arrow");
+  validateGlobalPresentationSettings(structure, arrows, issues);
+  if (structure.diagramType === "comparison" && arrows.length > 0) {
+    issues.push({
+      code: "comparison.arrow-forbidden",
+      path: "elements",
+      message: "comparison diagrams must use parallel layout without arrows",
+    });
+  }
+  if (structure.diagramType === "flow" && arrows.length === 0) {
+    issues.push({
+      code: "flow.arrow-required",
+      path: "elements",
+      message: "flow diagrams require at least one directional arrow",
+    });
+  }
   if (structure.diagramType === "cycle") validateCycle(structure, issues);
+}
+
+function validateGlobalPresentationSettings(
+  structure: StructureDocument,
+  arrows: DiagramElement[],
+  issues: ValidationIssue[],
+): void {
+  const label = GLOBAL_PRESENTATION_SETTINGS.label;
+  for (const element of structure.elements) {
+    if (element.kind === "text" && element.textRole === "label") {
+      const style = element.textStyle;
+      if (
+        !style ||
+        style.fontWeight !== label.fontWeight ||
+        style.fontSize !== label.fontSize ||
+        style.letterSpacing !== label.letterSpacing ||
+        style.lineHeight !== label.lineHeight ||
+        style.color !== label.color ||
+        style.align !== label.align
+      ) {
+        issues.push({
+          code: "global.label-style",
+          path: `elements.${element.id}.textStyle`,
+          message: "labels must use the shared font, color, spacing, and center alignment settings",
+        });
+      }
+    }
+  }
+
+  const arrowStyle = GLOBAL_PRESENTATION_SETTINGS.arrow;
+  for (const arrow of arrows) {
+    const relation = arrow.relationPath;
+    if (!relation || relation.strokeWidth !== arrowStyle.strokeWidth || relation.color !== arrowStyle.color) {
+      issues.push({
+        code: "global.arrow-style",
+        path: `elements.${arrow.id}.relationPath`,
+        message: "arrows must use the shared color and stroke width settings",
+      });
+    }
+  }
+
+  if (structure.diagramType !== "flow") return;
+  for (const arrow of arrows) {
+    const commands = arrow.relationPath?.commands;
+    const start = commands?.[0];
+    const end = commands?.[1];
+    const isStandardFlowArrow =
+      commands?.length === 2 &&
+      start?.type === "M" &&
+      end?.type === "L" &&
+      end.x > start.x &&
+      end.y === start.y &&
+      Math.abs(end.x - start.x - FLOW_PRESENTATION_SETTINGS.arrowLength) < 0.001;
+    if (!isStandardFlowArrow) {
+      issues.push({
+        code: "flow.arrow-geometry",
+        path: `elements.${arrow.id}.relationPath`,
+        message: `flow arrows must be right-facing straight lines with length ${FLOW_PRESENTATION_SETTINGS.arrowLength}`,
+      });
+    }
+  }
 }
 
 function validateAnimationSemantics(
@@ -209,6 +290,10 @@ function validateAnimationSemantics(
 ): void {
   const elements = new Map(structure.elements.map((element) => [element.id, element]));
   const animated = new Set<string>();
+  const syncGroups = new Map<
+    string,
+    Array<{ item: AnimationDocument["items"][number]; element: DiagramElement }>
+  >();
   for (const [index, item] of animation.items.entries()) {
     const itemPath = `animation.items[${index}]`;
     const element = elements.get(item.elementId);
@@ -220,6 +305,18 @@ function validateAnimationSemantics(
       issues.push({ code: "animation.duplicate", path: `${itemPath}.elementId`, message: "element is animated more than once" });
     }
     animated.add(item.elementId);
+    if (element.syncGroup !== item.syncGroup) {
+      issues.push({
+        code: "animation.sync-group-declaration",
+        path: `${itemPath}.syncGroup`,
+        message: "animation syncGroup must match the structure element syncGroup",
+      });
+    }
+    if (item.syncGroup) {
+      const members = syncGroups.get(item.syncGroup) ?? [];
+      members.push({ item, element });
+      syncGroups.set(item.syncGroup, members);
+    }
     const expectedMotion = element.kind === "arrow" ? "draw" : "fade";
     if (item.motion !== expectedMotion) {
       issues.push({
@@ -233,6 +330,32 @@ function validateAnimationSemantics(
         code: "animation.too-long",
         path: itemPath,
         message: `animation must finish by ${MAX_ANIMATION_MS}ms`,
+      });
+    }
+  }
+  for (const [syncGroup, members] of syncGroups) {
+    const kinds = new Set(members.map(({ element }) => element.kind));
+    if (!kinds.has("icon") || !kinds.has("text") || kinds.has("arrow")) {
+      issues.push({
+        code: "animation.sync-group-members",
+        path: `animation.syncGroup.${syncGroup}`,
+        message: "syncGroup must contain at least one icon and one text element and no arrows",
+      });
+    }
+    const reference = members[0]?.item;
+    if (
+      reference &&
+      members.some(
+        ({ item }) =>
+          item.order !== reference.order ||
+          item.delayMs !== reference.delayMs ||
+          item.durationMs !== reference.durationMs,
+      )
+    ) {
+      issues.push({
+        code: "animation.sync-group-timing",
+        path: `animation.syncGroup.${syncGroup}`,
+        message: "icon and text in a syncGroup must share order, delayMs, and durationMs",
       });
     }
   }

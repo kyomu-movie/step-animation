@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "timing": {
+    "completeAtMs": 10000,
+    "holdUntilMs": 16000
+  },
+  "totals": {
+    "items": 15,
+    "fade": 11,
+    "draw": 4
+  },
+  "sequence": [
+    {
+      "item": 1,
+      "elementKind": "text",
+      "order": 0,
+      "delayMs": 0,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 2,
+      "elementKind": "icon",
+      "order": 1,
+      "delayMs": 900,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 3,
+      "elementKind": "text",
+      "order": 1,
+      "delayMs": 900,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 4,
+      "elementKind": "arrow",
+      "order": 2,
+      "delayMs": 1800,
+      "durationMs": 500,
+      "motion": "draw"
+    },
+    {
+      "item": 5,
+      "elementKind": "icon",
+      "order": 3,
+      "delayMs": 2500,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 6,
+      "elementKind": "text",
+      "order": 3,
+      "delayMs": 2500,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 7,
+      "elementKind": "arrow",
+      "order": 4,
+      "delayMs": 3400,
+      "durationMs": 500,
+      "motion": "draw"
+    },
+    {
+      "item": 8,
+      "elementKind": "icon",
+      "order": 5,
+      "delayMs": 4100,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 9,
+      "elementKind": "text",
+      "order": 5,
+      "delayMs": 4100,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 10,
+      "elementKind": "arrow",
+      "order": 6,
+      "delayMs": 5000,
+      "durationMs": 500,
+      "motion": "draw"
+    },
+    {
+      "item": 11,
+      "elementKind": "icon",
+      "order": 7,
+      "delayMs": 5700,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 12,
+      "elementKind": "text",
+      "order": 7,
+      "delayMs": 5700,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 13,
+      "elementKind": "arrow",
+      "order": 8,
+      "delayMs": 6600,
+      "durationMs": 500,
+      "motion": "draw"
+    },
+    {
+      "item": 14,
+      "elementKind": "icon",
+      "order": 9,
+      "delayMs": 7300,
+      "durationMs": 700,
+      "motion": "fade"
+    },
+    {
+      "item": 15,
+      "elementKind": "text",
+      "order": 9,
+      "delayMs": 7300,
+      "durationMs": 700,
+      "motion": "fade"
+    }
+  ]
+}

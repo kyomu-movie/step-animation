@@ -61,22 +61,49 @@ describe("image normalization", () => {
 describe("deterministic layers", () => {
   it("resolves and renders bundled Noto Sans JP without a system-font fallback", async () => {
     const root = await temporaryRoot();
-    const font = bundledFontFileForCodePoint("黒".codePointAt(0)!, 900);
-    expect(font).toMatch(/@fontsource[\\/]noto-sans-jp[\\/]files[\\/].*900-normal\.woff2$/);
-    const element: DiagramElement = {
+    const blackFont = bundledFontFileForCodePoint("黒".codePointAt(0)!, 900);
+    const boldFont = bundledFontFileForCodePoint("黒".codePointAt(0)!, 700);
+    expect(blackFont).toMatch(/@fontsource[\\/]noto-sans-jp[\\/]files[\\/].*900-normal\.woff2$/);
+    expect(boldFont).toMatch(/@fontsource[\\/]noto-sans-jp[\\/]files[\\/].*700-normal\.woff2$/);
+    expect(blackFont).not.toBe(boldFont);
+    const blackElement: DiagramElement = {
       id: "title",
-      label: "黒板",
+      label: "黒板の文字",
       kind: "text",
       box: { x: 0, y: 0, width: 300, height: 150 },
       textStyle: { fontWeight: 900, fontSize: 64, color: "#f9f9f9", align: "center" },
     };
-    const first = path.join(root, "first.png");
-    const second = path.join(root, "second.png");
-    await renderBundledTextLayer(element, 400, 160, first);
-    await renderBundledTextLayer(element, 400, 160, second);
-    const [firstBytes, secondBytes] = await Promise.all([readFile(first), readFile(second)]);
-    expect(sha256(firstBytes)).toBe(sha256(secondBytes));
-    expect((await sharp(first).stats()).channels[3].max).toBeGreaterThan(0);
+    const boldElement: DiagramElement = {
+      ...blackElement,
+      id: "supporting",
+      textStyle: {...blackElement.textStyle!, fontWeight: 700},
+    };
+    const blackFirst = path.join(root, "black-first.png");
+    const blackSecond = path.join(root, "black-second.png");
+    const bold = path.join(root, "bold.png");
+    await Promise.all([
+      renderBundledTextLayer(blackElement, 500, 160, blackFirst),
+      renderBundledTextLayer(blackElement, 500, 160, blackSecond),
+      renderBundledTextLayer(boldElement, 500, 160, bold),
+    ]);
+    const [blackFirstBytes, blackSecondBytes, boldBytes] = await Promise.all([
+      readFile(blackFirst),
+      readFile(blackSecond),
+      readFile(bold),
+    ]);
+    expect(sha256(blackFirstBytes)).toBe(sha256(blackSecondBytes));
+    expect(sha256(blackFirstBytes)).not.toBe(sha256(boldBytes));
+    const [blackRaw, boldRaw] = await Promise.all([
+      sharp(blackFirst).ensureAlpha().raw().toBuffer(),
+      sharp(bold).ensureAlpha().raw().toBuffer(),
+    ]);
+    const alphaSum = (buffer: Buffer): number => {
+      let sum = 0;
+      for (let index = 3; index < buffer.length; index += 4) sum += buffer[index]!;
+      return sum;
+    };
+    expect(alphaSum(blackRaw)).toBeGreaterThan(alphaSum(boldRaw));
+    expect((await sharp(blackFirst).stats()).channels[3].max).toBeGreaterThan(0);
   }, 30_000);
 
   it("crops icons, builds arrow SVG/preview, and rebuilds the completed image/contact sheet", async () => {
@@ -91,7 +118,7 @@ describe("deterministic layers", () => {
       .png()
       .toFile(background);
     await sharp({ create: { width: 1920, height: 1080, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-      .composite([{ input: { create: { width: 192, height: 108, channels: 4, background: "#FFCE1F" } }, left: 192, top: 108 }])
+      .composite([{ input: { create: { width: 192, height: 108, channels: 4, background: "#CF6767" } }, left: 192, top: 108 }])
       .png()
       .toFile(foreground);
     const structure: StructureDocument = {
@@ -149,7 +176,7 @@ describe("deterministic layers", () => {
     expect(arrowSvg).toContain("M 384 172.8 Q 480 108 595.2 172.8");
     expect(await sharp(generatedImage).metadata()).toMatchObject({ width: 1920, height: 1080 });
     const icon = await sharp(path.join(layersDir, "icon.png")).ensureAlpha().raw().toBuffer();
-    expect(pixel(icon, 192, 96, 54).slice(0, 3)).toEqual([255, 206, 31]);
+    expect(pixel(icon, 192, 96, 54).slice(0, 3)).toEqual([207, 103, 103]);
   }, 30_000);
 });
 

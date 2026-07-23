@@ -2,12 +2,14 @@ import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { writeJsonFile } from "./json.js";
 import { pathsForProject, type ProjectPaths } from "./paths.js";
-import { createEmptyAnimation, createEmptyStructure } from "./schema.js";
+import { createEmptyAnimation, createEmptyImagePlan, createEmptyStructure } from "./schema.js";
 import { createProjectState, saveProjectState } from "./state.js";
+import type { RuleSnapshot } from "./rules.js";
 
 export interface NewProjectOptions {
   workspaceRoot: string;
   sourceImage?: string;
+  ruleSnapshot?: RuleSnapshot;
   now?: Date;
 }
 
@@ -43,6 +45,7 @@ export async function createNewProject(options: NewProjectOptions): Promise<NewP
   ]);
 
   const state = createProjectState(paths.projectId, options.now);
+  if (options.ruleSnapshot) state.ruleSnapshot = options.ruleSnapshot;
   if (options.sourceImage) {
     const extension = normalizedImageExtension(options.sourceImage);
     const sourceName = `source-r01${extension}`;
@@ -52,6 +55,7 @@ export async function createNewProject(options: NewProjectOptions): Promise<NewP
 
   await Promise.all([
     saveProjectState(paths.projectState, state),
+    writeJsonFile(paths.imagePlan, createEmptyImagePlan()),
     writeJsonFile(paths.structure, createEmptyStructure()),
     writeJsonFile(paths.animation, createEmptyAnimation()),
   ]);

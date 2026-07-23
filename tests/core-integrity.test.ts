@@ -41,6 +41,31 @@ describe("approval and extraction integrity", () => {
     expect(await hashApprovalArtifact(fixture.paths, "image")).not.toBe(before);
   });
 
+  it("adds the immutable pre-image plan to new image approvals", async () => {
+    const fixture = await createFixture();
+    await writeJsonFile(fixture.paths.imagePlan, {
+      version: 1,
+      structure: fixture.structure,
+      animation: fixture.animation,
+    });
+    expect(await approvalArtifactFiles(fixture.paths, "image")).toEqual([
+      fixture.paths.foreground,
+      fixture.paths.imageReview,
+      fixture.paths.imagePlan,
+    ]);
+    const before = await hashApprovalArtifact(fixture.paths, "image");
+    await writeJsonFile(fixture.paths.structure, {
+      ...fixture.structure,
+      elements: fixture.structure.elements.map((element) => ({
+        ...element,
+        asset: `layers/${element.id}.png`,
+      })),
+    });
+    expect(await hashApprovalArtifact(fixture.paths, "image")).toBe(before);
+    await writeFile(fixture.paths.imagePlan, "changed-plan");
+    expect(await hashApprovalArtifact(fixture.paths, "image")).not.toBe(before);
+  });
+
   it("includes every canonical layer PNG, arrow SVG, and preview in structure approval", async () => {
     const fixture = await createFixture();
     const artifacts = await approvalArtifactFiles(fixture.paths, "structure");
@@ -138,7 +163,7 @@ async function createFixture(): Promise<{
         connectsTo: ["icon"],
         relationPath: {
           strokeWidth: 8,
-          color: "#FFCE1F",
+          color: "#CF6767",
           commands: [
             { type: "M", x: 250, y: 180 },
             { type: "L", x: 500, y: 180 },
@@ -171,4 +196,3 @@ async function createFixture(): Promise<{
   ]);
   return { paths, structure, animation };
 }
-

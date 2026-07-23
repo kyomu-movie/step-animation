@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnimationDocument, StructureDocument } from "../src/core/schema.js";
-import { parseAnimation, parseStructure } from "../src/core/schema.js";
+import { parseAnimation, parseStructure, VISUAL_PALETTE } from "../src/core/schema.js";
 import { validateProjectDocuments } from "../src/core/validate.js";
 
 const baseStructure = (): StructureDocument => ({
@@ -30,10 +30,10 @@ const baseStructure = (): StructureDocument => ({
       connectsTo: ["title", "camera"],
       relationPath: {
         strokeWidth: 8,
-        color: "#FFCE1F",
+        color: "#CF6767",
         commands: [
           { type: "M", x: 380, y: 160 },
-          { type: "Q", cx: 470, cy: 100, x: 560, y: 160 },
+          { type: "L", x: 440, y: 160 },
         ],
       },
     },
@@ -52,6 +52,16 @@ const baseAnimation = (): AnimationDocument => ({
 });
 
 describe("lean project schema", () => {
+  it("exposes the approved visual color roles without removing optional yellow", () => {
+    expect(VISUAL_PALETTE).toEqual({
+      white: "#f9f9f9",
+      black: "#030303",
+      primaryAccent: "#CF6767",
+      secondaryAccent: "#68a9cf",
+      optionalAccent: "#FFCE1F",
+    });
+  });
+
   it("accepts the fixed 10s animation and final hold", async () => {
     expect(parseStructure(baseStructure()).elements).toHaveLength(3);
     expect(parseAnimation(baseAnimation()).completeAtMs).toBe(10_000);
@@ -116,6 +126,34 @@ describe("lean project schema", () => {
       expect.arrayContaining(["cycle.angle", "cycle.curve"]),
     );
   });
+
+  it("forbids arrows in comparisons and requires arrows in flows", async () => {
+    const comparison = baseStructure();
+    comparison.diagramType = "comparison";
+    const comparisonAnimation = baseAnimation();
+    expect(
+      (await validateProjectDocuments(comparison, comparisonAnimation)).issues.map(
+        (issue) => issue.code,
+      ),
+    ).toContain("comparison.arrow-forbidden");
+
+    const parallel = baseStructure();
+    parallel.diagramType = "comparison";
+    parallel.elements = parallel.elements.filter((element) => element.kind !== "arrow");
+    const parallelAnimation = baseAnimation();
+    parallelAnimation.items = parallelAnimation.items.filter(
+      (item) => item.elementId !== "relation",
+    );
+    expect((await validateProjectDocuments(parallel, parallelAnimation)).ok).toBe(true);
+
+    const flow = baseStructure();
+    flow.elements = flow.elements.filter((element) => element.kind !== "arrow");
+    const flowAnimation = baseAnimation();
+    flowAnimation.items = flowAnimation.items.filter((item) => item.elementId !== "relation");
+    expect(
+      (await validateProjectDocuments(flow, flowAnimation)).issues.map((issue) => issue.code),
+    ).toContain("flow.arrow-required");
+  });
 });
 
 function cycleStructure(): StructureDocument {
@@ -133,7 +171,7 @@ function cycleStructure(): StructureDocument {
       connectsTo: ["n1", "n2"],
       relationPath: {
         strokeWidth: 8,
-        color: "#FFCE1F",
+        color: "#CF6767",
         commands: [{ type: "M", x: 500, y: 250 }, { type: "Q", cx: 700, cy: 300, x: 730, y: 600 }],
       },
     },
@@ -145,7 +183,7 @@ function cycleStructure(): StructureDocument {
       connectsTo: ["n2", "n3"],
       relationPath: {
         strokeWidth: 8,
-        color: "#FFCE1F",
+        color: "#CF6767",
         commands: [{ type: "M", x: 700, y: 680 }, { type: "Q", cx: 500, cy: 850, x: 300, y: 680 }],
       },
     },
@@ -157,7 +195,7 @@ function cycleStructure(): StructureDocument {
       connectsTo: ["n3", "n1"],
       relationPath: {
         strokeWidth: 8,
-        color: "#FFCE1F",
+        color: "#CF6767",
         commands: [{ type: "M", x: 270, y: 600 }, { type: "Q", cx: 300, cy: 300, x: 500, y: 250 }],
       },
     },

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN_ROOT = ROOT / "plugins" / "step-animation"
-SKILL_ROOT = PLUGIN_ROOT / "skills" / "create-step-animation"
+SKILL_ROOT = PLUGIN_ROOT / "skills" / "step-video"
 PUBLIC_SECRET_PATTERNS = (
     ("private-key marker", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----", re.I)),
     ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,255}|github_pat_[A-Za-z0-9_]{40,255})\b")),
@@ -93,7 +93,12 @@ def validate_skill() -> None:
     require(len(fields["description"]) >= 40, "skill description is not informative")
     require("[TODO:" not in text, "skill contains a TODO placeholder")
     openai_yaml = (SKILL_ROOT / "agents" / "openai.yaml").read_text(encoding="utf-8")
-    require("$create-step-animation" in openai_yaml, "skill default prompt must name $create-step-animation")
+    require("$step-video" in openai_yaml, "skill default prompt must name $step-video")
+    manifest = read_json(PLUGIN_ROOT / ".codex-plugin" / "plugin.json")
+    assert isinstance(manifest, dict)
+    version = str(manifest["version"])
+    require(f"Installed plugin build: `{version}`" in text, "skill must declare its installed plugin build")
+    require(f"--plugin-version {version}" in text, "skill must pass its installed build to codex:new")
 
 
 def validate_repository_policy() -> None:

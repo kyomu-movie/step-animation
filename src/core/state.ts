@@ -1,5 +1,6 @@
 import { isSha256 } from "./hash.js";
 import { readJsonFile, writeJsonFile } from "./json.js";
+import { RULE_REF, RULE_REPOSITORY, type RuleSnapshot } from "./rules.js";
 import { PROJECT_ID_PATTERN } from "./paths.js";
 
 export type WorkflowStatus = "processing" | "review" | "failed" | "retry";
@@ -47,6 +48,7 @@ export interface ProjectState {
   createdAt: string;
   updatedAt: string;
   sourceAsset?: string;
+  ruleSnapshot?: RuleSnapshot;
   steps: Partial<Record<ProcessingStage, StepRecord>>;
   approvals: Partial<Record<ReviewGate, ApprovalRecord>>;
   failure?: FailureRecord;
@@ -126,6 +128,7 @@ export function parseProjectState(value: unknown): ProjectState {
   if (raw.sourceAsset !== undefined && typeof raw.sourceAsset !== "string") {
     issues.push("sourceAsset must be a string");
   }
+  const ruleSnapshot = parseRuleSnapshot(raw.ruleSnapshot, issues);
 
   const steps = parseSteps(raw.steps, issues);
   const approvals = parseApprovals(raw.approvals, issues);
@@ -160,12 +163,56 @@ export function parseProjectState(value: unknown): ProjectState {
     createdAt: raw.createdAt as string,
     updatedAt: raw.updatedAt as string,
     ...(typeof raw.sourceAsset === "string" ? { sourceAsset: raw.sourceAsset } : {}),
+    ...(ruleSnapshot ? { ruleSnapshot } : {}),
     steps,
     approvals,
     ...(failure ? { failure } : {}),
   };
 }
 
+function parseRuleSnapshot(value: unknown, issues: string[]): RuleSnapshot | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    issues.push("ruleSnapshot must be an object");
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  if (raw.repository !== RULE_REPOSITORY) issues.push("ruleSnapshot.repository is invalid");
+  if (raw.ref !== RULE_REF) issues.push("ruleSnapshot.ref must be main");
+  if (typeof raw.commit !== "string" || !/^[0-9a-f]{40}$/i.test(raw.commit)) {
+    issues.push("ruleSnapshot.commit must be a Git commit SHA");
+  }
+  if (typeof raw.fetchedAt !== "string" || Number.isNaN(Date.parse(raw.fetchedAt))) {
+    issues.push("ruleSnapshot.fetchedAt must be an ISO date");
+  }
+  if (typeof raw.checkedAt !== "string" || Number.isNaN(Date.parse(raw.checkedAt))) {
+    issues.push("ruleSnapshot.checkedAt must be an ISO date");
+  }
+  if (raw.source !== "remote" && raw.source !== "cache" && raw.source !== "offline-cache") {
+    issues.push("ruleSnapshot.source is invalid");
+  }
+  if (
+    raw.repository !== RULE_REPOSITORY ||
+    raw.ref !== RULE_REF ||
+    typeof raw.commit !== "string" ||
+    !/^[0-9a-f]{40}$/i.test(raw.commit) ||
+    typeof raw.fetchedAt !== "string" ||
+    Number.isNaN(Date.parse(raw.fetchedAt)) ||
+    typeof raw.checkedAt !== "string" ||
+    Number.isNaN(Date.parse(raw.checkedAt)) ||
+    (raw.source !== "remote" && raw.source !== "cache" && raw.source !== "offline-cache")
+  ) {
+    return undefined;
+  }
+  return {
+    repository: RULE_REPOSITORY,
+    ref: RULE_REF,
+    commit: raw.commit.toLowerCase(),
+    fetchedAt: raw.fetchedAt,
+    checkedAt: raw.checkedAt,
+    source: raw.source,
+  };
+}
 function parseSteps(value: unknown, issues: string[]): ProjectState["steps"] {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     issues.push("steps must be an object");

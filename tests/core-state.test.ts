@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -39,6 +39,7 @@ describe("project IDs", () => {
       path.join(workspaceRoot, "export", "260722_01", "260722_01_構造"),
     );
     expect(first.paths.projectState.endsWith("project.json")).toBe(true);
+    await expect(access(first.paths.imagePlan)).resolves.toBeUndefined();
   });
 });
 

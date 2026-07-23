@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "projectId": "260722_04",
+  "contributor": "kyomu-movie",
+  "createdAt": "2026-07-23T05:08:11.303Z",
+  "repository": "kyomu-movie/step-animation",
+  "reviewPackage": "review-packages/260722_04-kyomu-movie",
+  "artifacts": {
+    "video": {
+      "path": "review-packages/260722_04-kyomu-movie/260722_04.mp4",
+      "sha256": "65751e4d2e0163086d1e7e1e25772be713d7b7f055699e87a364906b8ae92144"
+    },
+    "summary": {
+      "path": "review-packages/260722_04-kyomu-movie/animation-summary.json",
+      "sha256": "2c276e028c2f634891a2d05ec262b3b3892ab31ffe39c79b7652ed67cfd6a29b"
+    },
+    "rule": {
+      "path": "learning_rule/approved/260722_04-kyomu-movie.md",
+      "sha256": "f50c849dd3d5b19637ff4eda1f2019cf1e6fe3c9d90f9ee99396a00d2763d199"
+    }
+  }
+}
