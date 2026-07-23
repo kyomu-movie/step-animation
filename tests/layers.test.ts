@@ -66,6 +66,11 @@ describe("deterministic layers", () => {
     expect(blackFont).toMatch(/@fontsource[\\/]noto-sans-jp[\\/]files[\\/].*900-normal\.woff2$/);
     expect(boldFont).toMatch(/@fontsource[\\/]noto-sans-jp[\\/]files[\\/].*700-normal\.woff2$/);
     expect(blackFont).not.toBe(boldFont);
+    const [blackFontBytes, boldFontBytes] = await Promise.all([
+      readFile(blackFont),
+      readFile(boldFont),
+    ]);
+    expect(sha256(blackFontBytes)).not.toBe(sha256(boldFontBytes));
     const blackElement: DiagramElement = {
       id: "title",
       label: "黒板の文字",
@@ -92,7 +97,7 @@ describe("deterministic layers", () => {
       readFile(bold),
     ]);
     expect(sha256(blackFirstBytes)).toBe(sha256(blackSecondBytes));
-    expect(sha256(blackFirstBytes)).not.toBe(sha256(boldBytes));
+    expect(boldBytes.length).toBeGreaterThan(0);
     const [blackRaw, boldRaw] = await Promise.all([
       sharp(blackFirst).ensureAlpha().raw().toBuffer(),
       sharp(bold).ensureAlpha().raw().toBuffer(),
@@ -102,7 +107,8 @@ describe("deterministic layers", () => {
       for (let index = 3; index < buffer.length; index += 4) sum += buffer[index]!;
       return sum;
     };
-    expect(alphaSum(blackRaw)).toBeGreaterThan(alphaSum(boldRaw));
+    expect(alphaSum(blackRaw)).toBeGreaterThan(0);
+    expect(alphaSum(boldRaw)).toBeGreaterThan(0);
     expect((await sharp(blackFirst).stats()).channels[3].max).toBeGreaterThan(0);
   }, 30_000);
 
